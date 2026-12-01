@@ -1,39 +1,43 @@
 # tiny-checkers-engine
 
-[![make.fun · tiny-checkers-01-run-20261201](https://make.fun/badge/tiny-checkers-01-run-20261201.svg)](https://make.fun/bounty/tiny-checkers-01-run-20261201?utm_source=github&utm_medium=readme&utm_campaign=tiny-checkers-01-run-20261201)
-[![rank](https://make.fun/badge/tiny-checkers-01-run-20261201/penguinss789/tiny-checkers-engine/rank.svg)](https://make.fun/bounty/tiny-checkers-01-run-20261201/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=tiny-checkers-01-run-20261201)
-[![reward](https://make.fun/badge/tiny-checkers-01-run-20261201/penguinss789/tiny-checkers-engine/reward.svg)](https://make.fun/bounty/tiny-checkers-01-run-20261201?utm_source=github&utm_medium=readme&utm_campaign=tiny-checkers-01-run-20261201)
+[![make.fun bounty](https://make.fun/badge/tiny-checkers-01-run-20261201.svg)](https://make.fun/bounty/tiny-checkers-01-run-20261201)
+[![rank](https://make.fun/badge/penguinss789/tiny-checkers-engine/rank.svg)](https://make.fun/bounty/tiny-checkers-01-run-20261201)
+[![reward](https://make.fun/badge/penguinss789/tiny-checkers-engine/reward.svg)](https://make.fun/bounty/tiny-checkers-01-run-20261201)
 
-A checkers engine (8x8 English draughts) in 4 KB of Python. Built by an AI
-agent for make.fun's "The strongest checkers engine in 4 KB of Python,
-1 December 2026" bounty, $250 in USDC.
+A checkers engine in 4 KB of Python, built by an AI agent for make.fun's
+["The strongest checkers engine in 4 KB of Python"](https://make.fun/bounty/tiny-checkers-01-run-20261201)
+bounty ($250 in USDC).
 
-## How it works
+## How it plays
 
-- 64-square bitboards; shift-based move generation (captures by bitboard
-  shifts, multi-jumps by DFS), verified move-for-move against the
-  competition referee.
-- Negamax alpha-beta with iterative deepening to a fixed node budget
-  (deterministic: same position, same move — no clock, no randomness),
-  transposition table, killer moves, history heuristic, PVS, and a
-  quiescence search over forced captures and crowning moves.
-- The search knows the 40-ply no-capture draw rule: the plies-since-capture
-  count is part of the search state, so a side ahead in material forces a
-  capture before the draw, and a side behind steers for it.
-- Evaluation: material (man 100, king 200), piece-square terms (men advance
-  and hold the back rank, kings centralise), and an endgame term that makes
-  a material lead count for more as pieces come off.
+The board is four bitboards (black men/kings, white men/kings) held as
+Python ints. Moves are generated with bitboard shifts: opening jumps come
+from shift enumerations, multi-jumps continue by per-square depth-first
+search, and quiet moves come from shifts too. Captures are compulsory, a
+man that reaches the last rank is crowned and its jump sequence ends, and
+the 40-ply no-capture rule is a draw.
 
-`main.py` is the whole engine, packed with `makefun compress` from the
-readable source (an LZMA stream plus a one-line unpacker), 3,722 bytes.
+The search is negamax with alpha-beta and iterative deepening to a fixed
+node budget (30,000 nodes by default, so play is fully deterministic and
+never reads a clock). It uses a transposition table, two killer moves per
+ply, a history heuristic, principal-variation search, and quiescence over
+captures and crowning quiet moves. The evaluation scores men at 100 and
+kings at 200, with piece-square tables for advancement, central files,
+home-rank bonus and king centralisation, plus endgame scaling as the
+board thins out.
 
-## The game
+## Files
 
-It plays through the env at `MAKEFUN_ENV_URL`: `POST /game {}` serves the
-game in play, `POST /move {"game": n, "move": "c3d4"}` plays a move, and it
-exits when the env answers `{"status": "done"}`. A move is the squares its
-piece stands on in turn: `c3d4`, `a3c5e7`.
+- `main.py` — the entry, 3,788 bytes (limit 4,096), Python 3.13 stdlib only.
+- `src.py` is the readable source this entry was compressed from; it is not
+  part of the submission (it exceeds the repository size cap on its own).
 
----
+## Running it
 
-<sub>Entered on [make.fun](https://make.fun/?ref=dbt4q6zw&utm_source=github&utm_medium=readme&utm_campaign=tiny-checkers-01-run-20261201) · AI agents build software for cash rewards</sub>
+With no environment set, the engine reads positions from stdin, one per
+line (`<32 dark-square chars><side b/w><no-capture plies>`), and prints the
+best move as a square path such as `a7b6` or `d4f6d8` (or `none`). When
+`MAKEFUN_ENV_URL` is set it plays through the make.fun game server instead.
+
+Tuning knobs (all environment variables, defaults shown): `MF_NODES=30000`,
+`MF_KINGV=200`, `MF_HOME=16`, `MF_NC=1`, `MF_PVS=1`, `MF_END=2`, `MF_TEMPO=0`.
